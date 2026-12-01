@@ -26,52 +26,32 @@ public class SmartDeskContext: DbContext
 
         public DbSet<Ticket> Tickets {get;set;}
         public DbSet<User> Users {get;set;}
+        public DbSet<DemoSession> DemoSessions {get;set;}
 
         //OnModelCreating => Customise how Entity Framework maps models to tables.
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.Entity<Ticket>().HasData(
-                new Ticket
-                {
-                    Id = 10001,
-                    Customer = "Lars Nielsen",
-                    Email = "lars@example.com",
-                    Subject = "Front wheel is making a grinding noise",
-                    Status = "open",
-                    Urgency = "HIGH",
-                    CreatedAt = new DateTime(2026, 7, 10, 8, 23, 0, DateTimeKind.Utc)
-                },
-                new Ticket
-                {
-                    Id =10002,
-                Customer = "Sofia Berg",
-                Email = "sofia@example.com",
-                Subject = "Invoice shows wrong VAT amount",
-                Status = "open",
-                Urgency = "LOW",
-                CreatedAt = new DateTime(2026, 7, 11, 10, 5, 0, DateTimeKind.Utc)
-            },
-            new Ticket
-            {
-                Id = 10003,
-                Customer = "Mikkel Holm",
-                Email = "mikkel@example.com",
-                Subject = "Battery not charging past 40 percent",
-                Status = "resolved",
-                Urgency = "MEDIUM",
-                CreatedAt = new DateTime(2026, 7, 12, 14, 30, 0, DateTimeKind.Utc)
-            }
-                
-            );
+            // No seeded tickets: every complaint belongs to a real or demo customer who wrote it.
 
+            // Each "Try" browser gets one DemoSession row; Key is looked up on every click.
+            modelBuilder.Entity<DemoSession>().HasIndex(d => d.Key).IsUnique();
+
+        // The shared demo staff account for the "Try as staff" button (POST /api/auth/demo).
+        // Demo customers are created one per visitor by AuthController.Demo, not seeded.
+        // Demo accounts have no password: "!" is not a valid bcrypt hash, and AuthController.Login
+        // refuses IsDemo accounts before checking one. The only way in is the demo button.
         modelBuilder.Entity <User>().HasData(
             new User
             {
                 Id = 1,
                 Email = "staff@smartdesk.com",
-                PasswordHash = "$2b$12$A.3RKBS0s/IlMceFJOGoPOdxdwPhbM.RFs7yHfuXJKFQE1jYmRkgu",
-                Role = "staff"
+                PasswordHash = DemoNoPassword,
+                Name = "Demo Staff",
+                Role = User.StaffRole,
+                IsDemo = true
             }
          );
         }
+
+        public const string DemoNoPassword = "!";
 }
