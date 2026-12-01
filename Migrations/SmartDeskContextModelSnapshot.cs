@@ -22,6 +22,42 @@ namespace SmartDesk.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("SmartDesk.Api.Models.DemoSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("DemoSessions");
+                });
+
             modelBuilder.Entity("SmartDesk.Api.Models.Ticket", b =>
                 {
                     b.Property<int>("Id")
@@ -29,6 +65,9 @@ namespace SmartDesk.Api.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AiUrgency")
+                        .HasColumnType("text");
 
                     b.Property<string>("Category")
                         .HasColumnType("text");
@@ -39,6 +78,9 @@ namespace SmartDesk.Api.Migrations
                     b.Property<string>("Customer")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int?>("CustomerUserId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -59,41 +101,12 @@ namespace SmartDesk.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("UrgencyRaisedByCustomer")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.ToTable("Tickets");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 10001,
-                            CreatedAt = new DateTime(2026, 7, 10, 8, 23, 0, 0, DateTimeKind.Utc),
-                            Customer = "Lars Nielsen",
-                            Email = "lars@example.com",
-                            Status = "open",
-                            Subject = "Front wheel is making a grinding noise",
-                            Urgency = "HIGH"
-                        },
-                        new
-                        {
-                            Id = 10002,
-                            CreatedAt = new DateTime(2026, 7, 11, 10, 5, 0, 0, DateTimeKind.Utc),
-                            Customer = "Sofia Berg",
-                            Email = "sofia@example.com",
-                            Status = "open",
-                            Subject = "Invoice shows wrong VAT amount",
-                            Urgency = "LOW"
-                        },
-                        new
-                        {
-                            Id = 10003,
-                            CreatedAt = new DateTime(2026, 7, 12, 14, 30, 0, 0, DateTimeKind.Utc),
-                            Customer = "Mikkel Holm",
-                            Email = "mikkel@example.com",
-                            Status = "resolved",
-                            Subject = "Battery not charging past 40 percent",
-                            Urgency = "MEDIUM"
-                        });
                 });
 
             modelBuilder.Entity("SmartDesk.Api.Models.User", b =>
@@ -105,6 +118,13 @@ namespace SmartDesk.Api.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsDemo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -125,7 +145,9 @@ namespace SmartDesk.Api.Migrations
                         {
                             Id = 1,
                             Email = "staff@smartdesk.com",
-                            PasswordHash = "$2b$12$A.3RKBS0s/IlMceFJOGoPOdxdwPhbM.RFs7yHfuXJKFQE1jYmRkgu",
+                            IsDemo = true,
+                            Name = "Demo Staff",
+                            PasswordHash = "!",
                             Role = "staff"
                         });
                 });

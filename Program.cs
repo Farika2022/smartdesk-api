@@ -6,6 +6,8 @@
  using System.Net.Http.Headers;
  using System.Text;
  using SmartDesk.Api.Services;
+ using System.Threading.RateLimiting;
+ using Microsoft.AspNetCore.RateLimiting;
 // WebApplication.CreateBuilder => sets up everything .NET needs to run:
 // dependency injection, configuration, logging.
 // builder = the setup phase. app = the running phase.
@@ -40,8 +42,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 // AddDbContext => Tells Entity Framework: use PostgreSQL as the database provider.
 // The connection string tells it where the database is.
 
-builder.Services.AddDbContext<SmartDeskContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+// Read once at startup. Inside the lambda it would be looked up on every request, and
+// if the settings file is re-read while briefly unreadable (e.g. iCloud syncing the
+// folder), every later request would get an empty connection string and fail with 500.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not set.");
+}
+builder.Services.AddDbContext<SmartDeskContext>(options => options.UseNpgsql(connectionString));
 
 
 // GROQ_API_KEY is read from the process environment ( a free key )
@@ -77,6 +86,26 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Rate limits, per visitor IP. Anyone can get in through the "Try as" buttons, and every
+// AI hint / submitted complaint uses the free Groq quota. These limits stop one visitor
+// (or a bot) from using it all up so the AI keeps working for everyone else.
+// Behind Railway/Render the real client IP is in X-Forwarded-For.
+static string ClientIp(HttpContext http) =>
+    http.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim()
+    ?? http.Connection.RemoteIpAddress?.ToString()
+    ?? "unknown";
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // AI calls: live hints + classification on submit. Far more than a person needs while typing.
+    options.AddPolicy(RateLimits.Ai, http => RateLimitPartition.GetFixedWindowLimiter(
+        ClientIp(http), _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    // "Try as customer / staff" logins.
+    options.AddPolicy(RateLimits.DemoLogin, http => RateLimitPartition.GetFixedWindowLimiter(
+        ClientIp(http), _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
 var app = builder.Build();
 
 //  UseCors before MapControllers => Middleware runs in order. CORS must be checked before
@@ -84,6 +113,7 @@ var app = builder.Build();
 app.UseCors("AllowReact");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 // MapControllers => Connects the URL routes to the controller methods.
 // GET /api/tickets → TicketsController.GetAll()
 // Without this, the endpoints never get registered.
